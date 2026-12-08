@@ -20,6 +20,7 @@ class RegisterForm extends StatefulWidget {
 }
 
 class _RegisterFormState extends State<RegisterForm> {
+  final _formKey = GlobalKey<FormState>();
   final TextEditingController usernameController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
@@ -40,17 +41,8 @@ class _RegisterFormState extends State<RegisterForm> {
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
 
-    if (username.isEmpty || email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Semua data harus diisi')));
-      return;
-    }
-
-    if (password.length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password minimal 6 karakter')),
-      );
+    // Validasi tiap field; pesan error tampil di bawah field masing-masing.
+    if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 
@@ -373,15 +365,20 @@ class _RegisterFormState extends State<RegisterForm> {
           'Sudah punya akun? ',
           style: TextStyle(color: Colors.black87, fontSize: 14),
         ),
-        GestureDetector(
-          onTap: isLoading ? null : widget.onLoginTap,
-          child: const Text(
-            'Login',
-            style: TextStyle(
-              color: AuthStyle.primaryColor,
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              decoration: TextDecoration.underline,
+        Semantics(
+          button: true,
+          label: 'Buka form login',
+          excludeSemantics: true,
+          child: GestureDetector(
+            onTap: isLoading ? null : widget.onLoginTap,
+            child: const Text(
+              'Login',
+              style: TextStyle(
+                color: AuthStyle.primaryColor,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+                decoration: TextDecoration.underline,
+              ),
             ),
           ),
         ),
@@ -392,70 +389,91 @@ class _RegisterFormState extends State<RegisterForm> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      child: Column(
-        children: [
-          // USERNAME
-          TextField(
-            controller: usernameController,
-            textInputAction: TextInputAction.next,
-            decoration: AuthStyle.input(hint: 'Username'),
-          ),
+      child: Form(
+        key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Column(
+          children: [
+            // USERNAME
+            TextFormField(
+              controller: usernameController,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.username],
+              validator: AuthValidators.username,
+              decoration: AuthStyle.input(hint: 'Username'),
+            ),
 
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
 
-          // EMAIL
-          TextField(
-            controller: emailController,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            decoration: AuthStyle.input(hint: 'Email'),
-          ),
+            // EMAIL
+            TextFormField(
+              controller: emailController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              validator: AuthValidators.email,
+              decoration: AuthStyle.input(hint: 'Email'),
+            ),
 
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
 
-          // PASSWORD
-          TextField(
-            controller: passwordController,
-            obscureText: obscurePassword,
-            decoration: AuthStyle.input(
-              hint: 'Password',
-              suffixIcon: IconButton(
-                onPressed: () {
-                  setState(() {
-                    obscurePassword = !obscurePassword;
-                  });
-                },
-                icon: Icon(
-                  obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  color: Colors.grey,
+            // PASSWORD
+            TextFormField(
+              controller: passwordController,
+              obscureText: obscurePassword,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.newPassword],
+              validator: AuthValidators.password,
+              onFieldSubmitted: (_) {
+                if (!isLoading) register();
+              },
+              decoration: AuthStyle.input(
+                hint: 'Password',
+                suffixIcon: IconButton(
+                  tooltip:
+                      obscurePassword
+                          ? 'Tampilkan password'
+                          : 'Sembunyikan password',
+                  onPressed: () {
+                    setState(() {
+                      obscurePassword = !obscurePassword;
+                    });
+                  },
+                  icon: Icon(
+                    obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    color: Colors.grey,
+                  ),
                 ),
               ),
             ),
-          ),
 
-          const SizedBox(height: 28),
+            const SizedBox(height: 28),
 
-          // REGISTER BUTTON
-          _buildRegisterButton(),
+            // REGISTER BUTTON
+            _buildRegisterButton(),
 
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
 
-          const Text('or', style: TextStyle(color: Colors.grey, fontSize: 15)),
+            const Text(
+              'or',
+              style: TextStyle(color: Colors.grey, fontSize: 15),
+            ),
 
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
 
-          // GOOGLE BUTTON
-          _buildGoogleButton(),
+            // GOOGLE BUTTON
+            _buildGoogleButton(),
 
-          const SizedBox(height: 16),
+            const SizedBox(height: 16),
 
-          // LOGIN LINK
-          _buildLoginLink(),
+            // LOGIN LINK
+            _buildLoginLink(),
 
-          const SizedBox(height: 20),
-        ],
+            const SizedBox(height: 20),
+          ],
+        ),
       ),
     );
   }

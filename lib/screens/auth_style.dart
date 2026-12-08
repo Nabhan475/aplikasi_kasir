@@ -31,3 +31,36 @@ class AuthStyle {
     );
   }
 }
+
+/// Validator bersama untuk form Login dan Register.
+class AuthValidators {
+  AuthValidators._();
+
+  static final RegExp _emailPattern = RegExp(
+    r'^[\w.+\-]+@[A-Za-z0-9\-]+(\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}$',
+  );
+
+  static String? username(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'Username harus diisi';
+    if (v.length < 3) return 'Username minimal 3 karakter';
+    return null;
+  }
+
+  static String? email(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'Email harus diisi';
+    if (!_emailPattern.hasMatch(v)) return 'Format email tidak valid';
+    return null;
+  }
+
+  /// [minLength] 0 berarti hanya wajib diisi (dipakai di login).
+  static String? password(String? value, {int minLength = 6}) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'Password harus diisi';
+    if (minLength > 0 && v.length < minLength) {
+      return 'Password minimal $minLength karakter';
+    }
+    return null;
+  }
+}

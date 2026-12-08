@@ -8,6 +8,8 @@ import 'package:image_picker/image_picker.dart';
 import 'menu_image.dart';
 import 'page_header.dart';
 import 'utils.dart';
+import 'load_error_view.dart';
+import '../user_preferences.dart';
 
 enum _MenuFilter { all, available, soldOut }
 
@@ -550,7 +552,11 @@ class _EditMenuScreenState extends State<EditMenuScreen> {
         stream: _menus.snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('Terjadi kesalahan: ${snapshot.error}'));
+            return LoadErrorView(
+              message: 'Gagal memuat menu.',
+              error: snapshot.error,
+              onRetry: () => setState(() {}),
+            );
           }
           if (!snapshot.hasData) {
             return const Center(
@@ -679,6 +685,7 @@ class _MenuFormSheetState extends State<_MenuFormSheet> {
 
   bool saving = false;
   bool picking = false;
+  MenuCategory _category = MenuCategory.makanan;
 
   bool get isEdit => widget.doc != null;
 
@@ -699,6 +706,7 @@ class _MenuFormSheetState extends State<_MenuFormSheet> {
     );
     _savedBase64 = (data?['imageBase64'] ?? '').toString();
     _savedUrl = (data?['imageUrl'] ?? '').toString();
+    if (data != null) _category = menuCategoryOf(data);
   }
 
   @override
@@ -762,6 +770,7 @@ class _MenuFormSheetState extends State<_MenuFormSheet> {
       // Otomatis tidak tersedia saat stok 0
       'isAvailable': stock > 0,
       'price': int.parse(priceC.text.trim()),
+      'category': _category.value,
       'businessId': widget.businessId,
     };
 
@@ -938,7 +947,7 @@ class _MenuFormSheetState extends State<_MenuFormSheet> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Isi nama, harga, dan foto menu.',
+                  'Isi nama, kategori, harga, dan foto menu.',
                   style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
                 ),
                 const SizedBox(height: 18),
@@ -953,6 +962,40 @@ class _MenuFormSheetState extends State<_MenuFormSheet> {
                   validator: (v) => v == null || v.trim().isEmpty
                       ? 'Nama wajib diisi'
                       : null,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Kategori',
+                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700),
+                ),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: SegmentedButton<MenuCategory>(
+                    showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      selectedBackgroundColor: purple,
+                      selectedForegroundColor: Colors.white,
+                      foregroundColor: purple,
+                    ),
+                    segments: const [
+                      ButtonSegment(
+                        value: MenuCategory.makanan,
+                        icon: Icon(Icons.rice_bowl_outlined),
+                        label: Text('Makanan'),
+                      ),
+                      ButtonSegment(
+                        value: MenuCategory.minuman,
+                        icon: Icon(Icons.local_cafe_outlined),
+                        label: Text('Minuman'),
+                      ),
+                    ],
+                    selected: {_category},
+                    onSelectionChanged:
+                        saving
+                            ? null
+                            : (v) => setState(() => _category = v.first),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 TextFormField(

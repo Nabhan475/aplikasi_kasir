@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'cart_screen.dart';
 import 'menu_image.dart';
 import 'utils.dart';
+import 'load_error_view.dart';
+import '../user_preferences.dart';
 
 const String _defaultShift = 'Shift Reguler (08:00 - 17:00)';
 
@@ -23,6 +25,7 @@ class _CashierScreenState extends State<CashierScreen> {
 
   String? businessId;
   bool loadingBusiness = true;
+  bool businessLoadFailed = false;
   String? activeShift;
 
   int get totalItems => cart.values.fold(0, (s, i) => s + i.qty);
@@ -31,16 +34,30 @@ class _CashierScreenState extends State<CashierScreen> {
   @override
   void initState() {
     super.initState();
+    UserPreferences.loadForCurrentUser();
+    UserPreferences.kasirTopCategory.addListener(_onPreferenceChanged);
     _loadBusiness();
   }
 
   @override
   void dispose() {
+    UserPreferences.kasirTopCategory.removeListener(_onPreferenceChanged);
     _searchC.dispose();
     super.dispose();
   }
 
+  void _onPreferenceChanged() {
+    if (mounted) setState(() {});
+  }
+
   Future<void> _loadBusiness() async {
+    if (businessLoadFailed) {
+      // Dipanggil dari tombol "Coba lagi"
+      setState(() {
+        loadingBusiness = true;
+        businessLoadFailed = false;
+      });
+    }
     try {
       final id = await getBusinessId();
       if (!mounted) return;
@@ -59,7 +76,10 @@ class _CashierScreenState extends State<CashierScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      setState(() => loadingBusiness = false);
+      setState(() {
+        loadingBusiness = false;
+        businessLoadFailed = true;
+      });
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('Gagal mengambil data usaha: $e')));
@@ -551,8 +571,10 @@ class _CashierScreenState extends State<CashierScreen> {
                       );
                     }
                     if (snapshot.hasError) {
-                      return Center(
-                        child: Text('Terjadi kesalahan: ${snapshot.error}'),
+                      return LoadErrorView(
+                        message: 'Gagal memuat pesanan.',
+                        error: snapshot.error,
+                        onRetry: () => setState(() {}),
                       );
                     }
 
@@ -651,9 +673,10 @@ class _CashierScreenState extends State<CashierScreen> {
                 badge > 99 ? '99+' : '$badge',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold),
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -673,7 +696,8 @@ class _CashierScreenState extends State<CashierScreen> {
           color: has ? Colors.white : const Color(0xFFFFF3DF),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-              color: has ? cashierBorder : const Color(0xFFF0C987)),
+            color: has ? cashierBorder : const Color(0xFFF0C987),
+          ),
         ),
         child: Row(
           children: [
@@ -689,13 +713,17 @@ class _CashierScreenState extends State<CashierScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                    color: cashierInk,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600),
+                  color: cashierInk,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded,
-                color: primaryPurple, size: 20),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: primaryPurple,
+              size: 20,
+            ),
           ],
         ),
       ),
@@ -709,10 +737,11 @@ class _CashierScreenState extends State<CashierScreen> {
       stream: ordersRef(businessId!).snapshots(),
       builder: (context, snapshot) {
         final docs = snapshot.data?.docs ?? [];
-        final count = docs.where((d) {
-          final s = (d.data()['status'] ?? '').toString().toLowerCase();
-          return s != 'selesai' && s != 'dibatalkan' && s != 'batal';
-        }).length;
+        final count =
+            docs.where((d) {
+              final s = (d.data()['status'] ?? '').toString().toLowerCase();
+              return s != 'selesai' && s != 'dibatalkan' && s != 'batal';
+            }).length;
         return _headerIconButton(
           icon: Icons.notifications_none_rounded,
           tooltip: 'Pesanan Online',
@@ -729,7 +758,10 @@ class _CashierScreenState extends State<CashierScreen> {
           const Text(
             'Kasir',
             style: TextStyle(
-                fontSize: 21, fontWeight: FontWeight.bold, color: cashierInk),
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+              color: cashierInk,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(child: _shiftChip()),
@@ -792,8 +824,10 @@ class _CashierScreenState extends State<CashierScreen> {
                   ).where('isAvailable', isEqualTo: true).snapshots(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(
-                    child: Text('Terjadi kesalahan: ${snapshot.error}'),
+                  return LoadErrorView(
+                    message: 'Gagal memuat menu.',
+                    error: snapshot.error,
+                    onRetry: () => setState(() {}),
                   );
                 }
                 if (!snapshot.hasData) {
@@ -871,45 +905,7 @@ class _CashierScreenState extends State<CashierScreen> {
                       child:
                           docs.isEmpty
                               ? _emptyMenu(q.isNotEmpty)
-                              : GridView.builder(
-                                padding: EdgeInsets.only(bottom: bottomPad),
-                                gridDelegate:
-                                    const SliverGridDelegateWithMaxCrossAxisExtent(
-                                      maxCrossAxisExtent: 200,
-                                      mainAxisExtent: 262,
-                                      crossAxisSpacing: 12,
-                                      mainAxisSpacing: 12,
-                                    ),
-                                itemCount: docs.length,
-                                itemBuilder: (context, index) {
-                                  final doc = docs[index];
-                                  final data = doc.data();
-                                  final name = (data['name'] ?? '').toString();
-                                  final price =
-                                      (data['price'] as num?)?.toInt() ?? 0;
-                                  final stock =
-                                      (data['stock'] as num?)?.toInt() ?? 0;
-
-                                  return MenuItemCard(
-                                    name: name,
-                                    price: price,
-                                    imageUrl:
-                                        (data['imageUrl'] ?? '').toString(),
-                                    imageBase64:
-                                        (data['imageBase64'] ?? '').toString(),
-                                    stock: stock,
-                                    qtyInCart: cart[doc.id]?.qty ?? 0,
-                                    onAdd:
-                                        () => addToCart(
-                                          doc.id,
-                                          name,
-                                          price,
-                                          stock,
-                                        ),
-                                    onRemove: () => removeFromCart(doc.id),
-                                  );
-                                },
-                              ),
+                              : _menuSections(docs, bottomPad),
                     ),
                   ],
                 );
@@ -918,6 +914,102 @@ class _CashierScreenState extends State<CashierScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  /// Menu dikelompokkan per kategori. Kategori yang dipilih pengguna di
+  /// Profil > Pengaturan Kasir tampil paling atas.
+  Widget _menuSections(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    double bottomPad,
+  ) {
+    final top = UserPreferences.kasirTopCategory.value;
+    final order = [top, ...MenuCategory.values.where((c) => c != top)];
+
+    final grouped = {
+      for (final c in MenuCategory.values)
+        c: docs.where((d) => menuCategoryOf(d.data()) == c).toList(),
+    };
+
+    const gridDelegate = SliverGridDelegateWithMaxCrossAxisExtent(
+      maxCrossAxisExtent: 200,
+      mainAxisExtent: 262,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+    );
+
+    return CustomScrollView(
+      slivers: [
+        for (final category in order)
+          if (grouped[category]!.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: _sectionHeader(category, grouped[category]!.length),
+            ),
+            SliverGrid(
+              gridDelegate: gridDelegate,
+              delegate: SliverChildBuilderDelegate(
+                (context, index) => _menuCard(grouped[category]![index]),
+                childCount: grouped[category]!.length,
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          ],
+        SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
+      ],
+    );
+  }
+
+  Widget _sectionHeader(MenuCategory category, int count) {
+    return Semantics(
+      header: true,
+      label: 'Kategori ${category.label}, $count menu',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(
+          children: [
+            Icon(
+              category == MenuCategory.makanan
+                  ? Icons.rice_bowl_outlined
+                  : Icons.local_cafe_outlined,
+              size: 18,
+              color: primaryPurple,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              category.label,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+                color: cashierInk,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '($count)',
+              style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _menuCard(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data();
+    final name = (data['name'] ?? '').toString();
+    final price = (data['price'] as num?)?.toInt() ?? 0;
+    final stock = (data['stock'] as num?)?.toInt() ?? 0;
+
+    return MenuItemCard(
+      name: name,
+      price: price,
+      imageUrl: (data['imageUrl'] ?? '').toString(),
+      imageBase64: (data['imageBase64'] ?? '').toString(),
+      stock: stock,
+      qtyInCart: cart[doc.id]?.qty ?? 0,
+      onAdd: () => addToCart(doc.id, name, price, stock),
+      onRemove: () => removeFromCart(doc.id),
     );
   }
 
@@ -1068,6 +1160,15 @@ class _CashierScreenState extends State<CashierScreen> {
         body: Center(child: CircularProgressIndicator(color: primaryPurple)),
       );
     }
+    if (businessId == null && businessLoadFailed) {
+      return Scaffold(
+        backgroundColor: cashierBg,
+        body: LoadErrorView(
+          message: 'Gagal mengambil data usaha. Periksa koneksi internet.',
+          onRetry: _loadBusiness,
+        ),
+      );
+    }
     if (businessId == null) {
       return const Scaffold(
         backgroundColor: cashierBg,
@@ -1191,27 +1292,38 @@ class MenuItemCard extends StatelessWidget {
     );
   }
 
-  Widget _roundBtn(IconData icon, VoidCallback? onTap, {bool filled = true}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(11),
-      child: Container(
-        width: 32,
-        height: 32,
-        decoration: BoxDecoration(
-          color:
-              filled
-                  ? (onTap == null
-                      ? lightPurple.withValues(alpha: 0.5)
-                      : primaryPurple)
-                  : Colors.white,
-          borderRadius: BorderRadius.circular(11),
-          border: filled ? null : Border.all(color: const Color(0xFFE2DDEC)),
-        ),
-        child: Icon(
-          icon,
-          size: 18,
-          color: filled ? Colors.white : primaryPurple,
+  Widget _roundBtn(
+    IconData icon,
+    VoidCallback? onTap, {
+    required String label,
+    bool filled = true,
+  }) {
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(11),
+        child: Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color:
+                filled
+                    ? (onTap == null
+                        ? lightPurple.withValues(alpha: 0.5)
+                        : primaryPurple)
+                    : Colors.white,
+            borderRadius: BorderRadius.circular(11),
+            border: filled ? null : Border.all(color: const Color(0xFFE2DDEC)),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: filled ? Colors.white : primaryPurple,
+          ),
         ),
       ),
     );
@@ -1223,141 +1335,159 @@ class MenuItemCard extends StatelessWidget {
     final maxed = qtyInCart >= stock;
     final low = stock <= 5;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: inCart ? primaryPurple : cashierBorder,
-          width: inCart ? 1.5 : 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: primaryPurple.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
+    // Ringkasan untuk pembaca layar (TalkBack / VoiceOver)
+    final semanticLabel = [
+      name,
+      formatRupiah(price),
+      'sisa $stock',
+      if (inCart) '$qtyInCart di keranjang',
+    ].join(', ');
+
+    return Semantics(
+      container: true,
+      label: semanticLabel,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(20),
-          onTap: maxed ? null : onAdd,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(19),
-                        ),
-                        child: MenuImage(
-                          imageBase64: imageBase64,
-                          imageUrl: imageUrl,
-                          placeholder: _placeholder(),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              low
-                                  ? Colors.orange.shade700
-                                  : Colors.black.withValues(alpha: 0.55),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          'Sisa $stock',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.bold,
+          border: Border.all(
+            color: inCart ? primaryPurple : cashierBorder,
+            width: inCart ? 1.5 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: primaryPurple.withValues(alpha: 0.05),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: maxed ? null : onAdd,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(19),
+                          ),
+                          child: MenuImage(
+                            imageBase64: imageBase64,
+                            imageUrl: imageUrl,
+                            placeholder: _placeholder(),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: cashierInk,
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              formatRupiah(price),
-                              style: const TextStyle(
-                                color: primaryPurple,
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                              ),
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                low
+                                    ? Colors.orange.shade700
+                                    : Colors.black.withValues(alpha: 0.55),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            'Sisa $stock',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
-                        if (!inCart)
-                          _roundBtn(Icons.add_rounded, onAdd)
-                        else
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _roundBtn(
-                                Icons.remove_rounded,
-                                onRemove,
-                                filled: false,
-                              ),
-                              SizedBox(
-                                width: 26,
-                                child: Text(
-                                  '$qtyInCart',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: cashierInk,
+                          height: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                formatRupiah(price),
+                                style: const TextStyle(
+                                  color: primaryPurple,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
-                              _roundBtn(
-                                Icons.add_rounded,
-                                maxed ? null : onAdd,
-                              ),
-                            ],
+                            ),
                           ),
-                      ],
-                    ),
-                  ],
+                          if (!inCart)
+                            _roundBtn(
+                              Icons.add_rounded,
+                              onAdd,
+                              label: 'Tambah $name ke keranjang',
+                            )
+                          else
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _roundBtn(
+                                  Icons.remove_rounded,
+                                  onRemove,
+                                  label: 'Kurangi $name',
+                                  filled: false,
+                                ),
+                                SizedBox(
+                                  width: 26,
+                                  child: Text(
+                                    '$qtyInCart',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                                _roundBtn(
+                                  Icons.add_rounded,
+                                  maxed ? null : onAdd,
+                                  label: 'Tambah $name',
+                                ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

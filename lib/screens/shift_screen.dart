@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'page_header.dart';
 import 'utils.dart';
+import 'load_error_view.dart';
 
 class ShiftScreen extends StatefulWidget {
   const ShiftScreen({super.key});
@@ -680,13 +681,13 @@ class _ShiftScreenState extends State<ShiftScreen> {
                     ),
                     const SizedBox(height: 18),
                     if (snapshot.hasError)
-                      const Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text(
-                          'Gagal memuat jadwal. Periksa koneksi dan '
-                          'izin Firestore.',
-                          textAlign: TextAlign.center,
-                        ),
+                      LoadErrorView(
+                        compact: true,
+                        message:
+                            'Gagal memuat jadwal. Periksa koneksi dan '
+                            'izin Firestore.',
+                        error: snapshot.error,
+                        onRetry: () => setState(() {}),
                       )
                     else if (!snapshot.hasData)
                       const Padding(

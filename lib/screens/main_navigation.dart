@@ -6,6 +6,7 @@ import 'transaction_history_screen.dart';
 import 'edit_menu_screen.dart';
 import 'cashier_screen.dart';
 import 'profile_screen.dart';
+import '../user_preferences.dart';
 
 class MainNavigation extends StatefulWidget {
   final String role;
@@ -25,6 +26,13 @@ class _MainNavigationState extends State<MainNavigation> {
   static const Color primaryColor = Color(0xFF6952AE);
 
   @override
+  void initState() {
+    super.initState();
+    // Muat preferensi tampilan milik akun yang baru login.
+    UserPreferences.loadForCurrentUser();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final bool isAdmin = widget.role.toLowerCase() == 'admin';
 
@@ -41,22 +49,27 @@ class _MainNavigationState extends State<MainNavigation> {
 
     final List<_NavItemData> adminItems = [
       const _NavItemData(
+        label: 'Dashboard',
         icon: Icons.dashboard_outlined,
         activeIcon: Icons.dashboard,
       ),
       const _NavItemData(
+        label: 'Data penjualan',
         icon: Icons.bar_chart_outlined,
         activeIcon: Icons.bar_chart,
       ),
       const _NavItemData(
+        label: 'Riwayat transaksi',
         icon: Icons.receipt_long_outlined,
         activeIcon: Icons.receipt_long,
       ),
       const _NavItemData(
+        label: 'Edit menu',
         icon: Icons.restaurant_menu_outlined,
         activeIcon: Icons.restaurant_menu,
       ),
       const _NavItemData(
+        label: 'Profil',
         icon: Icons.person_outline,
         activeIcon: Icons.person,
       ),
@@ -73,14 +86,17 @@ class _MainNavigationState extends State<MainNavigation> {
 
     final List<_NavItemData> cashierItems = [
       const _NavItemData(
+        label: 'Kasir',
         icon: Icons.point_of_sale_outlined,
         activeIcon: Icons.point_of_sale,
       ),
       const _NavItemData(
+        label: 'Riwayat transaksi',
         icon: Icons.receipt_long_outlined,
         activeIcon: Icons.receipt_long,
       ),
       const _NavItemData(
+        label: 'Profil',
         icon: Icons.person_outline,
         activeIcon: Icons.person,
       ),
@@ -103,24 +119,15 @@ class _MainNavigationState extends State<MainNavigation> {
         index: currentIndex,
         children: [
           for (int i = 0; i < pages.length; i++)
-            _visited.contains(i)
-                ? pages[i]
-                : const SizedBox.shrink(),
+            _visited.contains(i) ? pages[i] : const SizedBox.shrink(),
         ],
       ),
 
       bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.only(
-          left: 24,
-          right: 24,
-          bottom: 10,
-        ),
+        minimum: const EdgeInsets.only(left: 24, right: 24, bottom: 10),
         child: Container(
           height: 56,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 6,
-            vertical: 5,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
           decoration: BoxDecoration(
             color: primaryColor,
             borderRadius: BorderRadius.circular(28),
@@ -162,10 +169,12 @@ class _MainNavigationState extends State<MainNavigation> {
 // =======================================
 
 class _NavItemData {
+  final String label;
   final IconData icon;
   final IconData activeIcon;
 
   const _NavItemData({
+    required this.label,
     required this.icon,
     required this.activeIcon,
   });
@@ -188,26 +197,36 @@ class _AnimatedNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: Colors.transparent,
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 3),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? Colors.white.withValues(alpha: 0.18)
-                : Colors.transparent,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: item.label,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: item.label,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
             borderRadius: BorderRadius.circular(22),
-          ),
-          child: Center(
-            child: Icon(
-              isSelected ? item.activeIcon : item.icon,
-              color: Colors.white,
-              size: 24,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: Colors.transparent,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              decoration: BoxDecoration(
+                color:
+                    isSelected
+                        ? Colors.white.withValues(alpha: 0.18)
+                        : Colors.transparent,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Center(
+                child: Icon(
+                  isSelected ? item.activeIcon : item.icon,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
             ),
           ),
         ),

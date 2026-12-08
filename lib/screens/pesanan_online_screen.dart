@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'page_header.dart';
 import 'utils.dart';
+import 'load_error_view.dart';
 
 class PesananOnlineScreen extends StatefulWidget {
   const PesananOnlineScreen({super.key});
@@ -592,11 +593,10 @@ class _PesananOnlineScreenState extends State<PesananOnlineScreen> {
         stream: orders.orderBy('scheduledAt').snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(
-              child: Text(
-                'Gagal memuat pesanan:\n${snapshot.error}',
-                textAlign: TextAlign.center,
-              ),
+            return LoadErrorView(
+              message: 'Gagal memuat pesanan.',
+              error: snapshot.error,
+              onRetry: () => setState(() {}),
             );
           }
 

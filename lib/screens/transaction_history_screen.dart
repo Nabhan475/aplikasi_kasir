@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'page_header.dart';
 import 'utils.dart';
+import 'load_error_view.dart';
 
 class TransactionHistoryScreen extends StatefulWidget {
   const TransactionHistoryScreen({super.key});
@@ -139,11 +140,10 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
 
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(
-              child: Text(
-                'Terjadi kesalahan: '
-                '${snapshot.error}',
-              ),
+            return LoadErrorView(
+              message: 'Gagal memuat riwayat transaksi.',
+              error: snapshot.error,
+              onRetry: () => setState(() {}),
             );
           }
 

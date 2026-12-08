@@ -4,6 +4,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'screens/internet_connection_popup.dart';
 import 'screens/login_screen.dart';
+import 'screens/onboarding_screen.dart';
+import 'user_preferences.dart';
 
 class NoTransition extends PageTransitionsBuilder {
   const NoTransition();
@@ -22,6 +24,7 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await UserPreferences.init();
 
   runApp(const KasirBuburAyamApp());
 }
@@ -39,9 +42,11 @@ class KasirBuburAyamApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Kasir Bubur Ayam 72',
       builder:
+          // Ikuti ukuran teks dari pengaturan perangkat (aksesibilitas),
+          // tetapi tetap dibatasi supaya tata letak kartu tidak rusak.
           (context, child) => MediaQuery.withClampedTextScaling(
             minScaleFactor: 0.85,
-            maxScaleFactor: 1.15,
+            maxScaleFactor: 1.3,
             child: InternetConnectionPopup(
               navigatorKey: _navigatorKey,
               child: child!,
@@ -63,7 +68,11 @@ class KasirBuburAyamApp extends StatelessWidget {
           },
         ),
       ),
-      home: const LoginScreen(),
+      // Onboarding hanya tampil sekali (disimpan di perangkat).
+      home:
+          UserPreferences.onboardingSeen
+              ? const LoginScreen()
+              : const OnboardingScreen(),
     );
   }
 }

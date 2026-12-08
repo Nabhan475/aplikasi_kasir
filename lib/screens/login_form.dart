@@ -21,6 +21,7 @@ class LoginForm extends StatefulWidget {
 }
 
 class _LoginFormState extends State<LoginForm> {
+  final _formKey = GlobalKey<FormState>();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
 
@@ -40,12 +41,13 @@ class _LoginFormState extends State<LoginForm> {
     String email = emailController.text.trim();
     String password = passwordController.text.trim();
 
+    // Hapus error dari server sebelumnya, lalu jalankan validator form.
     setState(() {
-      emailError = email.isEmpty ? 'Email harus diisi' : null;
-      passwordError = password.isEmpty ? 'Password harus diisi' : null;
+      emailError = null;
+      passwordError = null;
     });
 
-    if (email.isEmpty || password.isEmpty) {
+    if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 
@@ -99,6 +101,8 @@ class _LoginFormState extends State<LoginForm> {
           passwordError = message;
         }
       });
+      // Tampilkan pesan error dari server di bawah field terkait.
+      _formKey.currentState?.validate();
     } finally {
       if (mounted) {
         setState(() {
@@ -194,172 +198,197 @@ class _LoginFormState extends State<LoginForm> {
     const primaryColor = AuthStyle.primaryColor;
 
     return SingleChildScrollView(
-      child: Column(
-        children: [
-          const SizedBox(height: 40),
+      child: Form(
+        key: _formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Column(
+          children: [
+            const SizedBox(height: 40),
 
-          // EMAIL
-          TextField(
-            controller: emailController,
-            keyboardType: TextInputType.emailAddress,
-            textInputAction: TextInputAction.next,
-            onChanged: (_) {
-              if (emailError != null) {
-                setState(() {
-                  emailError = null;
-                });
-              }
-            },
-            decoration: AuthStyle.input(
-              hint: 'Email',
-            ).copyWith(errorText: emailError),
-          ),
-
-          const SizedBox(height: 12),
-
-          // PASSWORD
-          TextField(
-            controller: passwordController,
-            obscureText: obscurePassword,
-            onChanged: (_) {
-              if (passwordError != null) {
-                setState(() {
-                  passwordError = null;
-                });
-              }
-            },
-            decoration: AuthStyle.input(
-              hint: 'Password',
-              suffixIcon: IconButton(
-                onPressed: () {
+            // EMAIL
+            TextFormField(
+              controller: emailController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.email],
+              // emailError berisi pesan dari Firebase (mis. akun tidak ditemukan)
+              validator: (v) => emailError ?? AuthValidators.email(v),
+              onChanged: (_) {
+                if (emailError != null) {
                   setState(() {
-                    obscurePassword = !obscurePassword;
+                    emailError = null;
                   });
-                },
-                icon: Icon(
-                  obscurePassword
-                      ? Icons.visibility_outlined
-                      : Icons.visibility_off_outlined,
-                  color: Colors.grey,
-                ),
-              ),
-            ).copyWith(errorText: passwordError),
-          ),
-
-          const SizedBox(height: 36),
-
-          // LOGIN BUTTON
-          SizedBox(
-            width: double.infinity,
-            height: 55,
-            child: ElevatedButton(
-              onPressed: isLoading ? null : login,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-              ),
-              child:
-                  isLoading
-                      ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
-                      )
-                      : const Text(
-                        'Login',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                }
+              },
+              decoration: AuthStyle.input(hint: 'Email'),
             ),
-          ),
 
-          const SizedBox(height: 5),
+            const SizedBox(height: 12),
 
-          const Text('or', style: TextStyle(color: Colors.grey, fontSize: 15)),
-
-          const SizedBox(height: 5),
-
-          // GOOGLE BUTTON
-          SizedBox(
-            width: double.infinity,
-            height: 55,
-            child: OutlinedButton(
-              onPressed: isLoading ? null : _signInWithGoogle,
-              style: OutlinedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black87,
-                side: const BorderSide(color: Color(0xFFDDDDDD)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-              ),
-              child:
-                  isLoading
-                      ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.black87,
-                        ),
-                      )
-                      : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'G',
-                            style: TextStyle(
-                              color: Colors.red,
-                              fontSize: 21,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(width: 12),
-                          Text(
-                            'Sign in with Google',
-                            style: TextStyle(fontSize: 15),
-                          ),
-                        ],
-                      ),
-            ),
-          ),
-
-          const SizedBox(height: 10),
-
-          // REGISTER LINK
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text(
-                'Belum punya akun? ',
-                style: TextStyle(color: Colors.black87, fontSize: 14),
-              ),
-              GestureDetector(
-                onTap: isLoading ? null : widget.onRegisterTap,
-                child: const Text(
-                  'Register',
-                  style: TextStyle(
-                    color: primaryColor,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    decoration: TextDecoration.underline,
+            // PASSWORD
+            TextFormField(
+              controller: passwordController,
+              obscureText: obscurePassword,
+              textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.password],
+              validator:
+                  (v) =>
+                      passwordError ?? AuthValidators.password(v, minLength: 0),
+              onFieldSubmitted: (_) {
+                if (!isLoading) login();
+              },
+              onChanged: (_) {
+                if (passwordError != null) {
+                  setState(() {
+                    passwordError = null;
+                  });
+                }
+              },
+              decoration: AuthStyle.input(
+                hint: 'Password',
+                suffixIcon: IconButton(
+                  tooltip:
+                      obscurePassword
+                          ? 'Tampilkan password'
+                          : 'Sembunyikan password',
+                  onPressed: () {
+                    setState(() {
+                      obscurePassword = !obscurePassword;
+                    });
+                  },
+                  icon: Icon(
+                    obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    color: Colors.grey,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
 
-          const SizedBox(height: 20),
-        ],
+            const SizedBox(height: 36),
+
+            // LOGIN BUTTON
+            SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: ElevatedButton(
+                onPressed: isLoading ? null : login,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                ),
+                child:
+                    isLoading
+                        ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
+                        : const Text(
+                          'Login',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+              ),
+            ),
+
+            const SizedBox(height: 5),
+
+            const Text(
+              'or',
+              style: TextStyle(color: Colors.grey, fontSize: 15),
+            ),
+
+            const SizedBox(height: 5),
+
+            // GOOGLE BUTTON
+            SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: OutlinedButton(
+                onPressed: isLoading ? null : _signInWithGoogle,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Colors.black87,
+                  side: const BorderSide(color: Color(0xFFDDDDDD)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(30),
+                  ),
+                ),
+                child:
+                    isLoading
+                        ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.black87,
+                          ),
+                        )
+                        : const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'G',
+                              style: TextStyle(
+                                color: Colors.red,
+                                fontSize: 21,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(width: 12),
+                            Text(
+                              'Sign in with Google',
+                              style: TextStyle(fontSize: 15),
+                            ),
+                          ],
+                        ),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+
+            // REGISTER LINK
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Text(
+                  'Belum punya akun? ',
+                  style: TextStyle(color: Colors.black87, fontSize: 14),
+                ),
+                Semantics(
+                  button: true,
+                  label: 'Buka form register',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap: isLoading ? null : widget.onRegisterTap,
+                    child: const Text(
+                      'Register',
+                      style: TextStyle(
+                        color: primaryColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20),
+          ],
+        ),
       ),
     );
   }

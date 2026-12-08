@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'page_header.dart';
 import 'utils.dart';
+import 'load_error_view.dart';
 
 class DiskonScreen extends StatefulWidget {
   const DiskonScreen({super.key});
@@ -306,10 +307,11 @@ class _DiskonScreenState extends State<DiskonScreen> {
         stream: discounts.orderBy('endAt').snapshots(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(
-              child: Text(
-                'Gagal memuat diskon. Periksa koneksi dan aturan Firestore.',
-              ),
+            return LoadErrorView(
+              message:
+                  'Gagal memuat diskon. Periksa koneksi dan aturan Firestore.',
+              error: snapshot.error,
+              onRetry: () => setState(() {}),
             );
           }
           if (!snapshot.hasData) {

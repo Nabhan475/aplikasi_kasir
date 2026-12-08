@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'page_header.dart';
 import 'utils.dart';
+import 'load_error_view.dart';
 
 enum _Period { day, week, month, all }
 
@@ -930,14 +931,10 @@ class _SalesDataScreenState extends State<SalesDataScreen> {
         stream: _stream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'Gagal memuat data penjualan.\n${snapshot.error}',
-                  textAlign: TextAlign.center,
-                ),
-              ),
+            return LoadErrorView(
+              message: 'Gagal memuat data penjualan.',
+              error: snapshot.error,
+              onRetry: () => setState(_rebuildStream),
             );
           }
 

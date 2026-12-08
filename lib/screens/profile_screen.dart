@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'login_screen.dart';
 import 'manage_cashier_screen.dart';
 import 'utils.dart';
+import '../user_preferences.dart';
 
 /// Halaman profil.
 /// Data diambil real-time dari Firestore: users/{uid}
@@ -54,8 +55,8 @@ class ProfileScreen extends StatelessWidget {
             'Pengguna',
           ]);
           final email = _firstNotEmpty([data['email'], user.email, '-']);
-          final isAdmin = (data['role'] ?? '').toString().toLowerCase() ==
-              'admin';
+          final isAdmin =
+              (data['role'] ?? '').toString().toLowerCase() == 'admin';
 
           String? businessId = data['businessId']?.toString();
           if ((businessId == null || businessId.isEmpty) && isAdmin) {
@@ -128,6 +129,12 @@ class ProfileScreen extends StatelessWidget {
                         _CashierCard(businessId: businessId),
                       ],
 
+                      // ===== PENGATURAN KASIR (akun kasir) =====
+                      if (!isAdmin) ...[
+                        const SizedBox(height: 16),
+                        const _KasirPreferenceCard(),
+                      ],
+
                       const SizedBox(height: 22),
 
                       // ===== LOGOUT =====
@@ -181,7 +188,9 @@ class ProfileScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             title: const Text('Keluar dari akun?'),
-            content: const Text('Anda perlu login lagi untuk memakai aplikasi.'),
+            content: const Text(
+              'Anda perlu login lagi untuk memakai aplikasi.',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -241,30 +250,39 @@ class _Header extends StatelessWidget {
             radius: 27,
             backgroundColor: const Color(0xFFEDE7FF),
             backgroundImage: hasPhoto ? NetworkImage(photoUrl!) : null,
-            child: hasPhoto
-                ? null
-                : Text(initial,
-                    style: const TextStyle(
+            child:
+                hasPhoto
+                    ? null
+                    : Text(
+                      initial,
+                      style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
-                        color: ProfileScreen.purple)),
+                        color: ProfileScreen.purple,
+                      ),
+                    ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                        color: ProfileScreen.ink)),
-                Text(email,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600)),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold,
+                    color: ProfileScreen.ink,
+                  ),
+                ),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                ),
               ],
             ),
           ),
@@ -274,11 +292,14 @@ class _Header extends StatelessWidget {
               color: const Color(0xFFEDE7FF),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Text(isAdmin ? 'Admin' : 'Kasir',
-                style: const TextStyle(
-                    color: ProfileScreen.purple,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold)),
+            child: Text(
+              isAdmin ? 'Admin' : 'Kasir',
+              style: const TextStyle(
+                color: ProfileScreen.purple,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -498,6 +519,110 @@ class _CashierCard extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ==========================================
+// PENGATURAN PENGGUNA: URUTAN MENU DI KASIR
+// ==========================================
+class _KasirPreferenceCard extends StatelessWidget {
+  const _KasirPreferenceCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return _Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: ProfileScreen.lightPurple.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.tune_rounded,
+                  color: ProfileScreen.purple,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: const Text(
+                        'Pengaturan Kasir',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: ProfileScreen.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Pilih kategori yang tampil paling atas di halaman Kasir.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ValueListenableBuilder<MenuCategory>(
+            valueListenable: UserPreferences.kasirTopCategory,
+            builder: (context, top, _) {
+              return SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<MenuCategory>(
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    selectedBackgroundColor: ProfileScreen.purple,
+                    selectedForegroundColor: Colors.white,
+                    foregroundColor: ProfileScreen.purple,
+                  ),
+                  segments: const [
+                    ButtonSegment(
+                      value: MenuCategory.makanan,
+                      icon: Icon(Icons.rice_bowl_outlined),
+                      label: Text('Makanan'),
+                    ),
+                    ButtonSegment(
+                      value: MenuCategory.minuman,
+                      icon: Icon(Icons.local_cafe_outlined),
+                      label: Text('Minuman'),
+                    ),
+                  ],
+                  selected: {top},
+                  onSelectionChanged: (selection) async {
+                    final choice = selection.first;
+                    await UserPreferences.setKasirTopCategory(choice);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '${choice.label} sekarang tampil paling atas di Kasir.',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
           ),
         ],
       ),

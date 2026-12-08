@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'page_header.dart';
+import 'load_error_view.dart';
 
 class ManageCashierScreen extends StatefulWidget {
   const ManageCashierScreen({super.key});
@@ -129,7 +130,11 @@ class _ManageCashierScreenState extends State<ManageCashierScreen> {
 
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return Center(child: Text('Terjadi kesalahan: ${snapshot.error}'));
+            return LoadErrorView(
+              message: 'Gagal memuat akun kasir.',
+              error: snapshot.error,
+              onRetry: () => setState(() {}),
+            );
           }
 
           if (snapshot.connectionState == ConnectionState.waiting) {
